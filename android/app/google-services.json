@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "925532630686",
+    "project_id": "replog-42534",
+    "storage_bucket": "replog-42534.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:925532630686:android:713aee33bed0458d02558f",
+        "android_client_info": {
+          "package_name": "com.aman.shorttv"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "925532630686-roens80reqhdi7aah9n41lpg45vrp4mr.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAz3czmKRfjTLb4dChA_DR6ntW163nz0zo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "925532630686-roens80reqhdi7aah9n41lpg45vrp4mr.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "925532630686-pava9u5k1c0jch5gfu2ccnp0lc6npctc.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.gymGraph"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
