@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>ShortTV Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Loading -->
+  <section id="view-loading" class="center-view">
+    <div class="spinner"></div>
+  </section>
+
+  <!-- Signed out -->
+  <section id="view-login" class="center-view" hidden>
+    <form class="login-card" id="login-form" autocomplete="on">
+      <div class="logo"><span class="gold">Short</span>TV</div>
+      <p class="muted">Admin panel</p>
+      <label class="field left">
+        <span>Username</span>
+        <input id="login-user" name="username" autocomplete="username" required>
+      </label>
+      <label class="field left">
+        <span>Password</span>
+        <input id="login-pass" name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <button id="btn-login" type="submit" class="btn btn-gold btn-wide">Log in</button>
+      <p id="login-error" class="error-text" hidden></p>
+    </form>
+  </section>
+
+  <!-- Dashboard -->
+  <section id="view-app" class="layout" hidden>
+    <aside class="sidebar" id="sidebar">
+      <div class="sb-logo">
+        <div class="logo small"><span class="gold">Short</span>TV</div>
+        <span class="tag">Admin</span>
+      </div>
+
+      <nav class="sb-nav" role="tablist" aria-orientation="vertical">
+        <button class="tab active" data-tab="push" role="tab">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <span>Notifications</span>
+        </button>
+        <button class="tab" data-tab="settings" role="tab">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+          <span>App settings</span>
+        </button>
+        <button class="tab" data-tab="notifier" role="tab">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span>Auto notifier</span>
+        </button>
+        <button class="tab" data-tab="catalog" role="tab">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>
+          <span>Auto catalogue</span>
+        </button>
+      </nav>
+
+      <div class="sb-footer">
+        <div class="sb-user">
+          <span class="avatar" id="user-avatar">A</span>
+          <div class="sb-user-text">
+            <div id="user-email" class="sb-name"></div>
+            <div class="sb-role">Administrator</div>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-sm btn-wide js-signout">Log out</button>
+      </div>
+    </aside>
+    <div class="sb-backdrop" id="sb-backdrop"></div>
+
+    <div class="content">
+      <header class="content-head">
+        <button class="menu-btn" id="menu-btn" type="button" aria-label="Open menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+        <div>
+          <h1 id="page-title">Notifications</h1>
+          <p class="muted" id="page-sub">Send push notifications to your users</p>
+        </div>
+      </header>
+
+      <main>
+        <!-- ───── Notifications ───── -->
+        <div class="panel" id="tab-push">
+          <div class="grid-2">
+            <div class="card">
+              <h2>Send a notification</h2>
+              <label class="field">
+                <span>Title <em class="counter" data-for="push-title">0/65</em></span>
+                <input id="push-title" maxlength="65" placeholder="🎬 New Movie Added!">
+              </label>
+              <label class="field">
+                <span>Message <em class="counter" data-for="push-body">0/240</em></span>
+                <textarea id="push-body" maxlength="240" rows="3" placeholder="Peddi is now streaming on ShortTV"></textarea>
+              </label>
+              <label class="field">
+                <span>Open a movie on tap <em class="hint">optional — movie ID from your backend</em></span>
+                <div class="row">
+                  <input id="push-movie" inputmode="numeric" placeholder="e.g. 834">
+                  <button id="btn-lookup" class="btn btn-ghost btn-sm" type="button">Check</button>
+                </div>
+                <small id="movie-info" class="hint"></small>
+              </label>
+              <div class="field">
+                <span>Send to</span>
+                <div class="segmented" id="push-target">
+                  <button type="button" data-value="debug" class="active">Test devices</button>
+                  <button type="button" data-value="all">All users</button>
+                </div>
+                <small class="hint" id="target-hint">Only phones running a debug build receive this.</small>
+              </div>
+              <button id="btn-send" class="btn btn-gold btn-wide">Send notification</button>
+            </div>
+
+            <div class="card">
+              <h2>Preview</h2>
+              <div class="notif-preview">
+                <div class="np-head"><span class="np-icon">S</span> ShortTV · now</div>
+                <div class="np-title" id="pv-title">🎬 New Movie Added!</div>
+                <div class="np-body" id="pv-body">Peddi is now streaming on ShortTV</div>
+              </div>
+              <p class="hint">Tap action: <span id="pv-action">opens the app</span></p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>History</h2>
+              <button class="btn btn-ghost btn-sm js-refresh">Refresh</button>
+            </div>
+            <div id="push-history" class="history"></div>
+          </div>
+        </div>
+
+        <!-- ───── Settings ───── -->
+        <div class="panel" id="tab-settings" hidden>
+          <div class="card">
+            <h2>App settings</h2>
+            <p class="hint">Saved to Firebase Remote Config. Apps pick up changes the next time they open, within about an hour. Ad settings need app version 1.0.0+10 or newer; older versions ignore them.</p>
+
+            <div class="setting">
+              <div>
+                <h3>Full-screen ad in Shorts</h3>
+                <p class="hint">Show one after every N shorts swiped. 0 turns it off.</p>
+              </div>
+              <input type="number" min="0" max="50" id="cfg-shorts_ad_every" class="num">
+            </div>
+            <div class="setting">
+              <div>
+                <h3>In-feed ad on Home</h3>
+                <p class="hint">Show one after every N category rows. 0 turns it off.</p>
+              </div>
+              <input type="number" min="0" max="20" id="cfg-home_ad_every_rows" class="num">
+            </div>
+            <div class="setting">
+              <div>
+                <h3>Full-screen ad on movie page</h3>
+                <p class="hint">Shown when a movie's detail page opens.</p>
+              </div>
+              <label class="switch"><input type="checkbox" id="cfg-movie_interstitial_enabled"><span></span></label>
+            </div>
+            <div class="setting">
+              <div>
+                <h3>Daily reminder ⏰</h3>
+                <p class="hint">On-phone nudge at each user's usual movie time, only on days they haven't opened the app yet. Users can also turn it off in Settings. Needs app 1.0.0+11 or newer.</p>
+              </div>
+              <label class="switch"><input type="checkbox" id="cfg-reminders_enabled"><span></span></label>
+            </div>
+            <div class="setting">
+              <div>
+                <h3>Daily streak animation 🔥</h3>
+                <p class="hint">Full-screen fire + streak count on the first app open each day. Needs app 1.0.0+11 or newer.</p>
+              </div>
+              <label class="switch"><input type="checkbox" id="cfg-streak_enabled"><span></span></label>
+            </div>
+            <div class="setting danger">
+              <div>
+                <h3>Movie backend URL</h3>
+                <p class="hint">Every app loads movies from here. It's tested before saving — a wrong URL is rejected.</p>
+              </div>
+              <input id="cfg-base_url" class="url" spellcheck="false">
+            </div>
+
+            <div class="actions">
+              <button id="btn-save-config" class="btn btn-gold">Save changes</button>
+              <button id="btn-reset-config" class="btn btn-ghost">Undo</button>
+            </div>
+          </div>
+
+          <!-- Rate popup -->
+          <div class="card">
+            <div class="card-head">
+              <h2>Rate popup</h2>
+              <span id="rate-status" class="pill">—</span>
+            </div>
+            <p class="hint">Asks users to rate ShortTV on the Play Store. Each user sees it at most once per trigger, never again after they tap "Rate", and only on the Home screen. Needs app version 1.0.0+10 or newer.</p>
+
+            <div class="grid-2">
+              <div>
+                <div class="setting">
+                  <div>
+                    <h3>Popup on</h3>
+                    <p class="hint">Off = nobody sees it.</p>
+                  </div>
+                  <label class="switch"><input type="checkbox" id="cfg-rate_prompt_enabled"><span></span></label>
+                </div>
+                <div class="setting">
+                  <div>
+                    <h3>Show after app opens</h3>
+                    <p class="hint">Skip brand-new users. 3 = from their 3rd visit.</p>
+                  </div>
+                  <input type="number" min="1" max="50" id="cfg-rate_prompt_min_opens" class="num">
+                </div>
+                <label class="field">
+                  <span>Title <em class="hint">empty = “Enjoying ShortTV?”</em></span>
+                  <input id="cfg-rate_prompt_title" maxlength="60" placeholder="Enjoying ShortTV?">
+                </label>
+                <label class="field">
+                  <span>Message <em class="hint">empty = default</em></span>
+                  <textarea id="cfg-rate_prompt_message" maxlength="200" rows="2" placeholder="Rate us on the Play Store — it takes 5 seconds and helps us add more movies."></textarea>
+                </label>
+                <div class="actions">
+                  <button id="btn-save-rate" class="btn btn-gold">Save popup</button>
+                  <button id="btn-trigger-rate" class="btn btn-ghost">Show again to everyone</button>
+                </div>
+                <p class="hint" id="rate-campaign-hint"></p>
+              </div>
+
+              <div>
+                <p class="hint">Preview</p>
+                <div class="rate-preview">
+                  <div class="rp-stars">★★★★★</div>
+                  <div class="rp-title" id="rp-title">Enjoying ShortTV?</div>
+                  <div class="rp-body" id="rp-body">Rate us on the Play Store — it takes 5 seconds and helps us add more movies.</div>
+                  <div class="rp-btn">Rate now</div>
+                  <div class="rp-later">Later</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ───── Notifier ───── -->
+        <div class="panel" id="tab-notifier" hidden>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <h2>Auto "New Movie" notifier</h2>
+                <span id="notifier-status" class="pill">—</span>
+              </div>
+              <p class="hint">Every 10 minutes it checks your backend and pushes newly added movies to all users. Shorts are skipped.</p>
+              <dl class="stats">
+                <div><dt>Last notified movie ID</dt><dd id="n-last-id">—</dd></div>
+                <div><dt>Last check</dt><dd id="n-last-run">—</dd></div>
+                <div><dt>Last result</dt><dd id="n-last-result">—</dd></div>
+              </dl>
+              <div class="actions">
+                <button id="btn-toggle-notifier" class="btn btn-ghost">Pause</button>
+                <button id="btn-run-notifier" class="btn btn-gold">Check now</button>
+              </div>
+              <p class="hint" id="pause-hint" hidden>While paused, movies you add are recorded but not announced. Use "Re-send" for any you still want to announce.</p>
+            </div>
+
+            <div class="card">
+              <h2>Re-send a movie</h2>
+              <p class="hint">Sends the standard "New Movie Added" push for any movie to all users.</p>
+              <div class="row">
+                <input id="resend-movie" inputmode="numeric" placeholder="Movie ID">
+                <button id="btn-resend" class="btn btn-gold">Re-send</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Daily Hindi engagement pushes -->
+          <div class="card">
+            <div class="card-head">
+              <h2>Daily Hindi notifications</h2>
+              <span id="engage-status" class="pill">—</span>
+            </div>
+            <p class="hint">3 catchy Hindi pushes a day (1:30, 5:30, 8:30 PM) to all users, each opening a real movie (or Shorts). Never picks 18+ or cricket content. A slot is skipped if another push to all users went out in the last 90 minutes.</p>
+            <div class="slots" id="engage-slots"></div>
+            <dl class="stats">
+              <div><dt>Last run</dt><dd id="e-last-run">—</dd></div>
+              <div><dt>Last result</dt><dd id="e-last-result">—</dd></div>
+            </dl>
+            <div class="actions">
+              <button id="btn-toggle-engage" class="btn btn-ghost">Pause</button>
+              <button id="btn-test-engage" class="btn btn-gold">Send test to test devices</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ───── Auto catalogue ───── -->
+        <div class="panel" id="tab-catalog" hidden>
+          <div class="card">
+            <div class="card-head">
+              <h2>Auto catalogue</h2>
+              <span id="catalog-status" class="pill">—</span>
+            </div>
+            <p class="hint">Every day at 11:00 AM IST it finds new videos on YouTube for each category, adds them to the app, removes videos that no longer play, and refreshes Trending. New movies are then announced by the Auto notifier.</p>
+            <dl class="stats">
+              <div><dt>Last run</dt><dd id="c-last-run">—</dd></div>
+              <div><dt>Last result</dt><dd id="c-last-result">—</dd></div>
+              <div><dt>Catalogue API</dt><dd id="c-api-url" style="word-break: break-all">—</dd></div>
+            </dl>
+            <div class="slots" id="catalog-cats"></div>
+            <div class="actions">
+              <button id="btn-toggle-catalog" class="btn btn-ghost">Pause</button>
+              <button id="btn-run-catalog" class="btn btn-gold">Run now</button>
+            </div>
+            <p class="hint" id="catalog-notes" style="white-space: pre-line"></p>
+          </div>
+
+          <div class="card">
+            <h2>Remove a video</h2>
+            <p class="hint">Takes a video out of the app for all users within a minute. It will not be added again automatically. Enter an ID, or use the list of newest videos below.</p>
+            <div class="row">
+              <input id="remove-movie" inputmode="numeric" placeholder="Video ID">
+              <button id="btn-remove-movie" class="btn btn-gold">Remove</button>
+            </div>
+            <div id="catalog-recent" class="history" style="margin-top: 14px"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- Confirm dialog -->
+  <dialog id="confirm">
+    <form method="dialog">
+      <h3 id="confirm-title"></h3>
+      <p id="confirm-text" class="muted" style="white-space: pre-line"></p>
+      <label class="field" id="confirm-type-wrap" hidden>
+        <span>Type <b>SEND</b> to confirm</span>
+        <input id="confirm-type" autocomplete="off">
+      </label>
+      <div class="actions end">
+        <!-- type=button: Enter dabane pe Cancel nahi, Confirm chale -->
+        <button type="button" id="confirm-cancel" class="btn btn-ghost">Cancel</button>
+        <button type="submit" value="ok" id="confirm-ok" class="btn btn-gold">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/analytics_service.dart';
 import '../services/notification_service.dart';
 import '../utils/app_theme.dart';
 
@@ -16,6 +17,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.instance.screen('Notifications');
     _loadNotifications();
   }
 
@@ -130,8 +132,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       itemBuilder: (context, index) {
                         final notif = _notifications[index];
                         final isRead = notif['read'] == true;
+                        final rawData = notif['data'];
+                        final data = rawData is Map
+                            ? Map<String, dynamic>.from(rawData)
+                            : null;
+                        // Purane notifications mein data nahi — tap nahi hota
+                        final canOpen = NotificationService.isOpenable(data);
 
-                        return Container(
+                        final card = Container(
                           margin: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 4,
@@ -216,8 +224,25 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                     shape: BoxShape.circle,
                                   ),
                                 ),
+                              if (canOpen)
+                                const Padding(
+                                  padding: EdgeInsets.only(left: 6, top: 10),
+                                  child: Icon(
+                                    Icons.chevron_right_rounded,
+                                    color: AppTheme.accent,
+                                    size: 20,
+                                  ),
+                                ),
                             ],
                           ),
+                        );
+
+                        if (!canOpen) return card;
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => NotificationService.instance
+                              .openFromHistory(data!),
+                          child: card,
                         );
                       },
                     ),

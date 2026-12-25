@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/analytics_service.dart';
 import '../services/notification_service.dart';
 import '../utils/app_theme.dart';
 import 'home_screen.dart';
@@ -52,14 +53,16 @@ class _NotificationPermissionScreenState
 
   Future<void> _onAllow() async {
     setState(() => _isLoading = true);
-    await NotificationService.instance.requestPermission();
+    final granted = await NotificationService.instance.requestPermission();
+    AnalyticsService.instance.notificationPermission(granted: granted);
     if (mounted) _goHome();
   }
 
   Future<void> _onDeny() async {
     setState(() => _isLoading = true);
     // Count badao — permission nahi li
-    await NotificationService.instance.requestPermission();
+    final granted = await NotificationService.instance.requestPermission();
+    AnalyticsService.instance.notificationPermission(granted: granted);
     if (mounted) _goHome();
   }
 

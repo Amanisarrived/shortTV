@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'analytics_service.dart';
 
 class AdService {
   static AdService instance = AdService._();
@@ -10,6 +11,10 @@ class AdService {
       'ca-app-pub-2590111716650280/7114180593';
   static const String _testRewardedAdUnitId =
       'ca-app-pub-3940256099942544/5224354917';
+  static const String _productionInterstitialAdUnitId =
+      'ca-app-pub-2590111716650280/6657567407';
+  static const String _testInterstitialAdUnitId =
+      'ca-app-pub-3940256099942544/1033173712';
 
   InterstitialAd? _interstitialAd;
   RewardedAd? _rewardedAd;
@@ -23,7 +28,10 @@ class AdService {
 
   void loadAd() {
     InterstitialAd.load(
-      adUnitId: 'ca-app-pub-2590111716650280/6657567407',
+      // Release mein hi asli ads (debug/profile = test ads)
+      adUnitId: kReleaseMode
+          ? _productionInterstitialAdUnitId
+          : _testInterstitialAdUnitId,
       request: const AdRequest(),
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) {
@@ -36,7 +44,7 @@ class AdService {
   }
 
   String get rewardedAdUnitId =>
-      kDebugMode ? _testRewardedAdUnitId : _productionRewardedAdUnitId;
+      kReleaseMode ? _productionRewardedAdUnitId : _testRewardedAdUnitId;
 
   void loadRewardedAd() {
     RewardedAd.load(
@@ -56,8 +64,9 @@ class AdService {
     );
   }
 
-  Future<void> showAd() async {
+  Future<void> showAd({String placement = 'unknown'}) async {
     if (_adLoaded && _interstitialAd != null) {
+      AnalyticsService.instance.interstitialShown(placement: placement);
       final completer = Completer<void>();
       _interstitialAd!.fullScreenContentCallback = FullScreenContentCallback(
         onAdDismissedFullScreenContent: (ad) {

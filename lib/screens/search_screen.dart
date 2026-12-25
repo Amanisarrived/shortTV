@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/video_model.dart';
 import '../providers/video_provider.dart';
+import '../services/analytics_service.dart';
 import '../utils/app_theme.dart';
 import 'video_info_screen.dart';
 
@@ -19,10 +21,12 @@ class _SearchScreenState extends State<SearchScreen> {
   List<VideoModel> _results = [];
   List<VideoModel> _allVideos = [];
   bool _hasSearched = false;
+  Timer? _searchLog; // har keystroke pe nahi, typing rukne pe log
 
   @override
   void initState() {
     super.initState();
+    AnalyticsService.instance.screen('Search');
     // Sab videos ek list mein collect karo
     final provider = context.read<VideoProvider>();
     _allVideos = provider.categories
@@ -37,6 +41,13 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _onSearch(String query) {
+    _searchLog?.cancel();
+    if (query.trim().length >= 2) {
+      _searchLog = Timer(
+        const Duration(seconds: 1),
+        () => AnalyticsService.instance.search(query.trim()),
+      );
+    }
     if (query.trim().isEmpty) {
       setState(() {
         _results = [];
@@ -67,6 +78,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   void dispose() {
+    _searchLog?.cancel();
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -210,7 +222,9 @@ class _SearchScreenState extends State<SearchScreen> {
           thumbnail: _getThumbnail(video.url),
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => VideoInfoScreen(video: video)),
+            MaterialPageRoute(
+              builder: (_) => VideoInfoScreen(video: video, source: 'search'),
+            ),
           ),
         );
       },
@@ -252,7 +266,8 @@ class _SearchScreenState extends State<SearchScreen> {
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => VideoInfoScreen(video: video),
+                    builder: (_) =>
+                        VideoInfoScreen(video: video, source: 'search'),
                   ),
                 ),
                 child: ClipRRect(
@@ -261,6 +276,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     fit: StackFit.expand,
                     children: [
                       CachedNetworkImage(
+                        memCacheWidth: 480, // dikhne wale size pe decode
                         imageUrl: _getThumbnail(video.url),
                         fit: BoxFit.cover,
                         placeholder: (context, url) =>
@@ -338,6 +354,7 @@ class _SearchResultTile extends StatelessWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: CachedNetworkImage(
+                memCacheWidth: 480, // dikhne wale size pe decode
                 imageUrl: thumbnail,
                 width: 100,
                 height: 56,

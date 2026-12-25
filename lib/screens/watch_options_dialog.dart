@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/ad_service.dart';
+import '../services/analytics_service.dart';
 import '../utils/app_theme.dart';
 import '../utils/snackbar_utils.dart';
 
@@ -46,6 +47,7 @@ class _WatchOptionsDialogState extends State<WatchOptionsDialog> {
     }
 
     final rewarded = await AdService.instance.showRewardedAd();
+    AnalyticsService.instance.rewardedResult(rewarded: rewarded);
     if (!mounted) return;
 
     if (rewarded) {
@@ -75,7 +77,7 @@ class _WatchOptionsDialogState extends State<WatchOptionsDialog> {
       child: Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: const Color(0xFF1A1A1A),
+          color: AppTheme.cardBg,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: Colors.white.withAlpha(20), width: 0.8),
           boxShadow: [
@@ -199,7 +201,7 @@ class _WatchOptionsDialogState extends State<WatchOptionsDialog> {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [AppTheme.accent, Color(0xFF8B0000)],
+                      colors: [AppTheme.accent, AppTheme.accentDeep],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),

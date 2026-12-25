@@ -9,7 +9,7 @@ class ShimmerLoader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Shimmer.fromColors(
       baseColor: context.cardColor,
-      highlightColor: const Color(0xFF2A2A2A),
+      highlightColor: AppTheme.surfaceHigh,
       child: SingleChildScrollView(
         physics: const NeverScrollableScrollPhysics(),
         child: Column(

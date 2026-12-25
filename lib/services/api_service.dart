@@ -38,6 +38,19 @@ class ApiService {
     }
   }
 
+  /// Ek movie by ID — notification se aaye aur local list mein na ho tab.
+  /// Na mile toh null.
+  Future<VideoModel?> getMovieById(int id) async {
+    final baseUrl = await getBaseUrl();
+    final response = await _dio.get('$baseUrl/movies');
+    for (final e in (response.data['movies'] as List)) {
+      if (e is Map<String, dynamic> && '${e['id']}' == '$id') {
+        return VideoModel.fromJson(e);
+      }
+    }
+    return null;
+  }
+
   Future<List<VideoModel>> getTrendingMovies() async {
     try {
       final baseUrl = await getBaseUrl();
@@ -57,18 +70,13 @@ class ApiService {
       final response = await _dio.get('$baseUrl/categories');
       final categories = response.data['categories'] as List;
 
-      // Sirf ID 53 wali category
-      final shortsCategory = categories.firstWhere(
-        (c) => c['id'] == 53,
-        orElse: () => null,
-      );
-
-      if (shortsCategory == null) return [];
-
-      return (shortsCategory['movies'] as List)
+      // Saari shorts categories ke videos, duplicate IDs hata ke
+      final seen = <int>{};
+      return categories
+          .where((c) => CategoryModel.isShortsCategory(c['id'], c['name']))
+          .expand((c) => (c['movies'] as List? ?? const []))
           .map((e) => VideoModel.fromJson(e))
-          .toList()
-          .reversed
+          .where((v) => seen.add(v.id))
           .toList();
     } catch (e) {
       throw Exception('Failed: $e');

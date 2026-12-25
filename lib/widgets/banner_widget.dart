@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:shorttv/utils/haptic_utils.dart';
 import '../models/video_model.dart';
 import '../utils/app_theme.dart';
 import '../widgets/banner_ad_widget.dart';
+import 'premium.dart';
+import 'fire_frame.dart';
 
 class BannerWidget extends StatefulWidget {
   final List<VideoModel> trendingVideos;
@@ -27,43 +28,33 @@ class _BannerWidgetState extends State<BannerWidget> {
   int _currentPage = 0;
   Timer? _timer;
   static const int _multiplier = 1000;
+  // Card ka size wahi; upar ki extra jagah aag ke liye
+  static const double _height = 438;
 
   @override
   void initState() {
     super.initState();
     _currentPage = widget.trendingVideos.length * _multiplier;
     _pageController = PageController(
-      viewportFraction: 0.92,
+      viewportFraction: 0.84,
       initialPage: _currentPage,
     );
-    if (widget.trendingVideos.length > 1) {
-      _startAutoSlide();
-    }
+    _startAutoSlide();
   }
 
   void _startAutoSlide() {
-    _timer = Timer.periodic(const Duration(seconds: 3), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
+    _timer?.cancel();
+    if (widget.trendingVideos.length <= 1) return;
+    _timer = Timer.periodic(const Duration(seconds: 5), (timer) {
+      if (!mounted || !_pageController.hasClients) return;
+      // Home chhupa hai (doosra tab / upar movie khuli) — slide mat karo
+      if (!TickerMode.valuesOf(context).enabled) return;
       _pageController.animateToPage(
         _currentPage + 1,
-        duration: const Duration(milliseconds: 600),
-        curve: Curves.easeInOut,
+        duration: const Duration(milliseconds: 800),
+        curve: Curves.easeInOutCubic,
       );
     });
-  }
-
-  String _getThumbnail(String url) {
-    final uri = Uri.parse(url);
-    String? videoId;
-    if (uri.host.contains('youtu.be')) {
-      videoId = uri.pathSegments.first;
-    } else {
-      videoId = uri.queryParameters['v'];
-    }
-    return 'https://img.youtube.com/vi/$videoId/maxresdefault.jpg';
   }
 
   int get _realIndex => _currentPage % widget.trendingVideos.length;
@@ -78,70 +69,139 @@ class _BannerWidgetState extends State<BannerWidget> {
   @override
   Widget build(BuildContext context) {
     if (widget.trendingVideos.isEmpty) return const SizedBox.shrink();
+    final current = widget.trendingVideos[_realIndex];
 
     return Column(
       children: [
         SizedBox(
-          height: 400,
-          child: PageView.builder(
-            controller: _pageController,
-            onPageChanged: (i) => setState(() => _currentPage = i),
-            itemBuilder: (context, index) {
-              final realIdx = index % widget.trendingVideos.length;
-              final video = widget.trendingVideos[realIdx];
-              final isActive = realIdx == _realIndex;
-
-              return AnimatedScale(
-                scale: isActive ? 1.0 : 0.88,
-                duration: const Duration(milliseconds: 400),
-                curve: Curves.easeInOut,
-                child: AnimatedOpacity(
-                  opacity: isActive ? 1.0 : 0.5,
-                  duration: const Duration(milliseconds: 400),
-                  child: GestureDetector(
-                    onTap: () => widget.onInfo(video),
-                    child: _PosterCard(
-                      video: video,
-                      thumbnail: _getThumbnail(video.url),
-                      onPlay: () => widget.onPlay(video),
-                      onInfo: () => widget.onInfo(video),
-                      isActive: isActive,
+          height: _height,
+          child: Stack(
+            children: [
+              // Ambient backdrop — current poster ka colour bleed.
+              // Live blur (ImageFiltered) har frame dobara banta tha (~40ms);
+              // 120px thumbnail ko bada karne se wahi dhundhla look, free mein.
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 700),
+                    child: CachedNetworkImage(
+                      key: ValueKey(current.id),
+                      imageUrl: youtubeThumbnail(
+                        current.url,
+                        quality: 'default',
+                      ),
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                      filterQuality: FilterQuality.medium,
+                      memCacheWidth: 120,
+                      errorWidget: (_, _, _) => const SizedBox.shrink(),
                     ),
                   ),
                 ),
-              );
-            },
+              ),
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        AppTheme.primaryBg.withAlpha(140),
+                        AppTheme.primaryBg.withAlpha(110),
+                        AppTheme.primaryBg,
+                      ],
+                      stops: const [0, 0.6, 1],
+                    ),
+                  ),
+                ),
+              ),
+
+              // Pause auto-slide jab user swipe kar raha ho
+              NotificationListener<ScrollNotification>(
+                onNotification: (n) {
+                  if (n is ScrollStartNotification && n.dragDetails != null) {
+                    _timer?.cancel();
+                  } else if (n is ScrollEndNotification) {
+                    _startAutoSlide();
+                  }
+                  return false;
+                },
+                child: PageView.builder(
+                  controller: _pageController,
+                  physics: const BouncingScrollPhysics(),
+                  onPageChanged: (i) => setState(() => _currentPage = i),
+                  itemBuilder: (context, index) {
+                    final video = widget
+                        .trendingVideos[index % widget.trendingVideos.length];
+
+                    return AnimatedBuilder(
+                      animation: _pageController,
+                      builder: (context, child) {
+                        double page = _currentPage.toDouble();
+                        if (_pageController.position.haveDimensions) {
+                          page = _pageController.page ?? page;
+                        }
+                        final delta = (index - page).clamp(-1.0, 1.0);
+                        final t = 1 - delta.abs();
+                        // 3D tilt + scale for side cards
+                        return Transform(
+                          alignment: delta > 0
+                              ? Alignment.centerLeft
+                              : Alignment.centerRight,
+                          transform: Matrix4.identity()
+                            ..setEntry(3, 2, 0.0012)
+                            ..rotateY(-delta * 0.35)
+                            ..scaleByDouble(
+                              0.86 + 0.14 * t,
+                              0.86 + 0.14 * t,
+                              1,
+                              1,
+                            ),
+                          child: Opacity(
+                            opacity: 0.45 + 0.55 * t,
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: _PosterCard(
+                        video: video,
+                        isActive: index == _currentPage,
+                        onPlay: () => widget.onPlay(video),
+                        onInfo: () => widget.onInfo(video),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
         ),
-
-        const SizedBox(height: 12),
 
         if (widget.trendingVideos.length > 1)
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: List.generate(
               widget.trendingVideos.length,
-                  (i) => AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
+              (i) => AnimatedContainer(
+                duration: const Duration(milliseconds: 350),
+                curve: Curves.easeOutCubic,
                 margin: const EdgeInsets.symmetric(horizontal: 3),
-                width: _realIndex == i ? 20 : 6,
+                width: _realIndex == i ? 22 : 6,
                 height: 6,
                 decoration: BoxDecoration(
-                  color: _realIndex == i
-                      ? AppTheme.accent
-                      : Colors.white.withAlpha(80),
+                  gradient: _realIndex == i ? AppTheme.goldGradient : null,
+                  color: _realIndex == i ? null : Colors.white.withAlpha(60),
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),
             ),
           ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
 
         // Banner Ad — hero banner ke neeche
         const BannerAdWidget(),
-
-        const SizedBox(height: 4),
       ],
     );
   }
@@ -149,14 +209,12 @@ class _BannerWidgetState extends State<BannerWidget> {
 
 class _PosterCard extends StatelessWidget {
   final VideoModel video;
-  final String thumbnail;
   final VoidCallback onPlay;
   final VoidCallback onInfo;
   final bool isActive;
 
   const _PosterCard({
     required this.video,
-    required this.thumbnail,
     required this.onPlay,
     required this.onInfo,
     required this.isActive,
@@ -164,51 +222,33 @@ class _PosterCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8),
+    final card = Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: isActive
-            ? [
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: isActive ? Colors.transparent : AppTheme.hairline,
+          width: 1,
+        ),
+        boxShadow: [
           BoxShadow(
             color: Colors.black.withAlpha(200),
-            blurRadius: 25,
-            spreadRadius: 2,
-            offset: const Offset(0, 10),
-          ),
-          BoxShadow(
-            color: AppTheme.accent.withAlpha(60),
-            blurRadius: 20,
-            spreadRadius: 0,
-            offset: const Offset(0, 6),
-          ),
-        ]
-            : [
-          BoxShadow(
-            color: Colors.black.withAlpha(120),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            blurRadius: 30,
+            offset: const Offset(0, 14),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(21),
         child: Stack(
           fit: StackFit.expand,
           children: [
             CachedNetworkImage(
-              imageUrl: thumbnail,
+              memCacheWidth: 900, // dikhne wale size pe decode
+              imageUrl: youtubeThumbnail(video.url),
               fit: BoxFit.cover,
-              alignment: Alignment.topCenter,
-              placeholder: (context, url) => Container(
-                color: context.cardColor,
-                child: const Center(
-                  child: CircularProgressIndicator(
-                    color: AppTheme.accent,
-                    strokeWidth: 2,
-                  ),
-                ),
-              ),
+              alignment: Alignment.center,
+              fadeInDuration: const Duration(milliseconds: 400),
+              placeholder: (context, url) => const ShimmerBox(),
               errorWidget: (context, url, error) => Container(
                 color: context.cardColor,
                 child: Icon(
@@ -219,176 +259,95 @@ class _PosterCard extends StatelessWidget {
               ),
             ),
 
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              height: 220,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [
-                      Colors.black,
-                      Colors.black.withAlpha(180),
-                      Colors.transparent,
-                    ],
-                    stops: const [0.0, 0.5, 1.0],
-                  ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [Colors.black, Color(0xB3000000), Colors.transparent],
+                  stops: [0.0, 0.35, 0.7],
                 ),
               ),
             ),
 
+            const Positioned(
+              top: 14,
+              left: 14,
+              child: GoldBadge(
+                text: 'TRENDING',
+                icon: Icons.local_fire_department_rounded,
+              ),
+            ),
+
             Positioned(
-              top: 12,
-              left: 12,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppTheme.accent, Color(0xFF8B0000)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppTheme.accent.withAlpha(100),
-                      blurRadius: 8,
-                      spreadRadius: 0,
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.local_fire_department_rounded,
-                      color: context.textColor,
-                      size: 12,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Trending',
-                      style: TextStyle(
-                        color: context.textColor,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
+              bottom: 18,
+              left: 16,
+              right: 16,
+              child: AnimatedOpacity(
+                opacity: isActive ? 1 : 0,
+                duration: const Duration(milliseconds: 400),
+                child: AnimatedSlide(
+                  offset: isActive ? Offset.zero : const Offset(0, 0.25),
+                  duration: const Duration(milliseconds: 500),
+                  curve: Curves.easeOutCubic,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        video.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          height: 1.2,
+                          letterSpacing: 0.2,
+                          shadows: [
+                            Shadow(
+                              blurRadius: 12,
+                              color: Colors.black,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            if (isActive)
-              Positioned(
-                bottom: 16,
-                left: 12,
-                right: 12,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      video.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: context.textColor,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        height: 1.3,
-                        letterSpacing: 0.2,
-                        shadows: const [
-                          Shadow(
-                            blurRadius: 12,
-                            color: Colors.black,
-                            offset: Offset(0, 2),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: GoldButton(
+                              label: 'Play',
+                              icon: Icons.play_arrow_rounded,
+                              height: 44,
+                              onTap: onPlay,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          GlassIconButton(
+                            icon: Icons.info_outline_rounded,
+                            size: 44,
+                            onTap: onInfo,
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () {
-                              HapticUtils.medium();
-                              onPlay();
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [Colors.white, Color(0xFFE0E0E0)],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                                borderRadius: BorderRadius.circular(8),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.white.withAlpha(60),
-                                    blurRadius: 12,
-                                    spreadRadius: 0,
-                                  ),
-                                ],
-                              ),
-                              child: const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.play_arrow_rounded,
-                                    color: Colors.black,
-                                    size: 22,
-                                  ),
-                                  SizedBox(width: 4),
-                                  Text(
-                                    'Play',
-                                    style: TextStyle(
-                                      color: Colors.black,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-
-                        GestureDetector(
-                          onTap: onInfo,
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withAlpha(25),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: Colors.white.withAlpha(60),
-                                width: 0.8,
-                              ),
-                            ),
-                            child: Icon(
-                              Icons.info_outlined,
-                              color: context.textColor,
-                              size: 20,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
+            ),
           ],
         ),
+      ),
+    );
+
+    return PressableScale(
+      onTap: onInfo,
+      pressedScale: 0.98,
+      child: Padding(
+        // Upar thodi jagah — glow aur lapten card ke upar uthti hain
+        padding: const EdgeInsets.fromLTRB(6, 44, 6, 18),
+        child: FireFrame(active: isActive, radius: 22, child: card),
       ),
     );
   }

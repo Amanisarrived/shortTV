@@ -4,21 +4,11 @@ import 'package:provider/provider.dart';
 import '../models/video_model.dart';
 import '../providers/video_provider.dart';
 import '../utils/app_theme.dart';
+import '../widgets/premium.dart';
 import 'video_info_screen.dart';
 
 class FavouritesScreen extends StatelessWidget {
   const FavouritesScreen({super.key});
-
-  String _getThumbnail(String url) {
-    final uri = Uri.parse(url);
-    String? videoId;
-    if (uri.host.contains('youtu.be')) {
-      videoId = uri.pathSegments.first;
-    } else {
-      videoId = uri.queryParameters['v'];
-    }
-    return 'https://img.youtube.com/vi/$videoId/maxresdefault.jpg';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -104,11 +94,18 @@ class FavouritesScreen extends StatelessWidget {
                         final video = favs[index];
                         return _FavCard(
                           video: video,
-                          thumbnail: _getThumbnail(video.url),
+                          // hqdefault har video (shorts bhi) ka hota hai; maxres nahi
+                          thumbnail: youtubeThumbnail(
+                            video.url,
+                            quality: 'hqdefault',
+                          ),
                           onTap: () => Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => VideoInfoScreen(video: video),
+                              builder: (_) => VideoInfoScreen(
+                                video: video,
+                                source: 'favourites',
+                              ),
                             ),
                           ),
                           onRemove: () => provider.toggleFavourite(video),
@@ -226,6 +223,7 @@ class _FavCard extends StatelessWidget {
             children: [
               // Thumbnail
               CachedNetworkImage(
+                memCacheWidth: 480, // dikhne wale size pe decode
                 imageUrl: thumbnail,
                 fit: BoxFit.cover,
                 alignment: Alignment.center,

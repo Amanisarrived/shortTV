@@ -4,7 +4,9 @@ import 'package:shorttv/utils/app_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../models/video_model.dart';
+import '../services/analytics_service.dart';
 import '../services/watch_history_service.dart';
+import '../widgets/premium.dart';
 
 class PlayerScreen extends StatefulWidget {
   final VideoModel video;
@@ -33,13 +35,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       DeviceOrientation.landscapeRight,
     ]);
 
-    final uri = Uri.parse(widget.video.url);
-    String videoId = '';
-    if (uri.host.contains('youtu.be')) {
-      videoId = uri.pathSegments.first;
-    } else {
-      videoId = uri.queryParameters['v'] ?? '';
-    }
+    // watch?v=, youtu.be/, /shorts/ — sab handle (favourites mein shorts bhi)
+    final videoId = youtubeVideoId(widget.video.url);
 
     _controller = YoutubePlayerController.fromVideoId(
       videoId: videoId,
@@ -58,6 +55,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
     // Watch history mein save karo
     WatchHistoryService.saveVideo(widget.video);
+    AnalyticsService.instance.screen('Player');
+    AnalyticsService.instance.moviePlayStarted(widget.video);
 
     // Sirf error state pe trigger karo
     _controller.listen((value) {

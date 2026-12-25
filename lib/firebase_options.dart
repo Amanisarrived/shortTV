@@ -63,8 +63,10 @@ class DefaultFirebaseOptions {
     messagingSenderId: '925532630686',
     projectId: 'replog-42534',
     storageBucket: 'replog-42534.firebasestorage.app',
-    androidClientId: '925532630686-2i1p9e38t3qvubk2l1bh7a7ddmlkveap.apps.googleusercontent.com',
-    iosClientId: '925532630686-9ucfujr9op89pkmi1r3jufn3rb7nqipm.apps.googleusercontent.com',
+    androidClientId:
+        '925532630686-2i1p9e38t3qvubk2l1bh7a7ddmlkveap.apps.googleusercontent.com',
+    iosClientId:
+        '925532630686-9ucfujr9op89pkmi1r3jufn3rb7nqipm.apps.googleusercontent.com',
     iosBundleId: 'com.aman.shorttv',
   );
 }

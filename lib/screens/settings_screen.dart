@@ -1,3 +1,5 @@
+import '../services/reminder_service.dart';
+import 'package:flutter/foundation.dart';
 // ignore_for_file: unused_element_parameter
 
 import 'package:flutter/material.dart';
@@ -160,6 +162,29 @@ class SettingsScreen extends StatelessWidget {
                         );
                       },
                     ),
+
+                    const _ReminderToggle(),
+
+                    // Sirf debug build: reminder 1 min mein — phone pe test
+                    if (kDebugMode)
+                      _SettingsTile(
+                        icon: Icons.bug_report_rounded,
+                        iconColor: Colors.orange,
+                        title: 'Test reminder (debug)',
+                        subtitle:
+                            'Fires in 1 minute — lock the phone to see it',
+                        onTap: () async {
+                          await ReminderService.scheduleTestInOneMinute(
+                            context.read<VideoProvider>(),
+                          );
+                          if (!context.mounted) return;
+                          SnackbarUtils.show(
+                            context,
+                            message: 'Reminder in ~1 minute',
+                            isSuccess: true,
+                          );
+                        },
+                      ),
 
                     const SizedBox(height: 24),
 
@@ -353,6 +378,49 @@ class _SettingsTile extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// "Daily reminder" on/off — user ki marzi (Android settings jaisa)
+class _ReminderToggle extends StatefulWidget {
+  const _ReminderToggle();
+
+  @override
+  State<_ReminderToggle> createState() => _ReminderToggleState();
+}
+
+class _ReminderToggleState extends State<_ReminderToggle> {
+  bool? _on;
+
+  @override
+  void initState() {
+    super.initState();
+    ReminderService.isUserEnabled().then((v) {
+      if (mounted) setState(() => _on = v);
+    });
+  }
+
+  Future<void> _set(bool v) async {
+    setState(() => _on = v);
+    await ReminderService.setUserEnabled(v, context.read<VideoProvider>());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = _on ?? true;
+    return _SettingsTile(
+      icon: Icons.alarm_rounded,
+      iconColor: AppTheme.accent,
+      title: 'Daily reminder',
+      subtitle: 'A nudge at your usual movie time',
+      showArrow: false,
+      onTap: () => _set(!on),
+      trailing: Switch(
+        value: on,
+        activeThumbColor: AppTheme.accent,
+        onChanged: _on == null ? null : _set,
       ),
     );
   }

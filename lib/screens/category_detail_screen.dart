@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../models/category_model.dart';
 import '../models/video_model.dart';
+import '../services/analytics_service.dart';
 import '../utils/app_theme.dart';
 import '../utils/haptic_utils.dart';
 import 'video_info_screen.dart';
@@ -16,6 +17,12 @@ class CategoryDetailScreen extends StatefulWidget {
 }
 
 class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
+  @override
+  void initState() {
+    super.initState();
+    AnalyticsService.instance.screen('Category: ${widget.category.name}');
+  }
+
   String _getThumbnail(String url) {
     final uri = Uri.parse(url);
     String? videoId;
@@ -101,6 +108,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                             : widget.category.movies.length,
                         itemBuilder: (context, index) {
                           return CachedNetworkImage(
+                            memCacheWidth: 900, // dikhne wale size pe decode
                             imageUrl: _getThumbnail(
                               widget.category.movies[index].url,
                             ),
@@ -193,7 +201,10 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => VideoInfoScreen(video: video),
+                        builder: (_) => VideoInfoScreen(
+                          video: video,
+                          source: 'category_page',
+                        ),
                       ),
                     );
                   },
@@ -229,6 +240,7 @@ class _VideoGridCard extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               CachedNetworkImage(
+                memCacheWidth: 480, // dikhne wale size pe decode
                 imageUrl: thumbnail,
                 fit: BoxFit.cover,
                 alignment: Alignment.center,

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -20,29 +21,116 @@ class NotificationService {
   static const String _permissionAskedKey = 'notification_permission_asked';
   static const String _notificationsKey = 'notifications_list';
 
+  /// Notification tap ka data (movie_id, type...). HomeScreen isse sunta hai
+  /// aur movie kholta hai. Home abhi bana na ho (splash) toh yahin rukta hai.
+  final ValueNotifier<Map<String, String>?> pendingOpen = ValueNotifier(null);
+  final Set<String> _handledTaps = {};
+
+  /// Tap ka data — sirf tab jab isse kuch khul sakta hai
+  static bool isOpenable(Map<String, dynamic>? data) =>
+      data != null &&
+      (data['type'] == 'new_movies' ||
+          data['type'] == 'open_shorts' ||
+          int.tryParse('${data['movie_id'] ?? ''}') != null);
+
+  void _queueOpen(Map<String, dynamic>? data, {String? tapId}) {
+    if (!isOpenable(data)) return;
+    // Same tap do raaste se aa sakta hai (initial + opened) — ek hi baar
+    if (tapId != null && !_handledTaps.add(tapId)) return;
+    pendingOpen.value = data!.map((k, v) => MapEntry(k, '$v'));
+  }
+
+  /// In-app notification list se tap
+  void openFromHistory(Map<String, dynamic> data) =>
+      _queueOpen({...data, '_source': 'in_app_list'});
+
+  Map<String, dynamic>? _decodePayload(String? payload) {
+    if (payload == null || payload.isEmpty) return null;
+    try {
+      return jsonDecode(payload) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> init() async {
     await _localNotifications.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       ),
+      // App khula tha, humne notification dikhaya, user ne tap kiya
+      onDidReceiveNotificationResponse: (resp) =>
+          _queueOpen(_decodePayload(resp.payload), tapId: 'local-${resp.id}'),
     );
 
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
-    await _fcm.setForegroundNotificationPresentationOptions(
-      alert: false,
-      badge: false,
-      sound: false,
+    // App background mein tha — system notification tap
+    FirebaseMessaging.onMessageOpenedApp.listen(
+      (m) => _queueOpen(m.data, tapId: m.messageId),
     );
 
-    await _fcm.subscribeToTopic('all');
-    await _fcm.subscribeToTopic('shorttv');
+    // App band tha — notification tap se khula
+    try {
+      final initial = await _fcm.getInitialMessage();
+      if (initial != null) {
+        _queueOpen(initial.data, tapId: initial.messageId);
+      }
+      // App band tha, aur tap hamare (foreground wale) local notification pe
+      final launch = await _localNotifications
+          .getNotificationAppLaunchDetails();
+      final resp = launch?.notificationResponse;
+      if (launch?.didNotificationLaunchApp == true && resp != null) {
+        _queueOpen(_decodePayload(resp.payload), tapId: 'local-${resp.id}');
+      }
+    } catch (e) {
+      debugPrint('Notification launch check failed: $e');
+    }
 
-    // Foreground message
+    // Foreground message — pehle lagao, taaki neeche kuch fail ho toh bhi chale
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
       showLocalNotification(message);
       saveNotification(message);
     });
+
+    try {
+      await _fcm.setForegroundNotificationPresentationOptions(
+        alert: false,
+        badge: false,
+        sound: false,
+      );
+    } catch (e) {
+      debugPrint('Foreground options failed: $e');
+    }
+
+    // Topic subscribe background mein — Play Services / network ki dikkat se
+    // app start atakna nahi chahiye (pehle yahi app ko logo pe rok deta tha)
+    _subscribeTopics();
+  }
+
+  Future<void> _subscribeTopics({bool isRetry = false}) async {
+    final topics = [
+      'all',
+      'shorttv',
+      // Sirf debug builds — Console/panel se test push, real users ko nahi
+      if (kDebugMode) 'debug_devices',
+    ];
+    var failed = false;
+    for (final t in topics) {
+      try {
+        await _fcm.subscribeToTopic(t).timeout(const Duration(seconds: 15));
+      } catch (e) {
+        failed = true;
+        debugPrint('Topic "$t" subscribe failed: $e');
+      }
+    }
+    // Ek baar dobara koshish; phir agle app open pe
+    if (failed && !isRetry) {
+      Future.delayed(
+        const Duration(seconds: 30),
+        () => _subscribeTopics(isRetry: true),
+      );
+    }
   }
 
   Future<bool> shouldShowPermissionScreen() async {
@@ -77,6 +165,8 @@ class NotificationService {
       id: notification.hashCode,
       title: notification.title,
       body: notification.body,
+      // Tap pe movie kholne ke liye data saath bhejo
+      payload: message.data.isEmpty ? null : jsonEncode(message.data),
       notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           'shorttv_channel',
@@ -115,6 +205,8 @@ class NotificationService {
       'body': newBody,
       'time': DateTime.now().millisecondsSinceEpoch,
       'read': false,
+      // List se tap karke movie kholne ke liye
+      if (message.data.isNotEmpty) 'data': message.data,
     };
 
     existing.insert(0, jsonEncode(notif));
